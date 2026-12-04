@@ -201,6 +201,7 @@ export function Importar() {
         nuevos: propuesta.nuevos.length,
         duplicados: propuesta.duplicados,
         sugerencias: aceptadas.size,
+        noCuentan: sugeridas.filter((m) => aceptadas.has(m.id) && (m.sugerencia!.tipo === 'gasto_empleado' || m.sugerencia!.tipo === 'reembolso_empresa')).length,
         traspasos: propuesta.traspasos.length,
         cuadra: cuadre?.conSaldo ? cuadre.cuadra : null,
         // Liquidaciones de la tarjeta que no cuadran con sus compras, tras importar (v0.46.1)
@@ -502,7 +503,7 @@ export function Importar() {
           ))}
 
           {sugeridas.length > 0 && (
-            <Bloque titulo={`Sugerencias (${sugeridas.length})`} icono={Briefcase} color="#5856D6" nota="Pagos de la deuda familiar que propone la app. Los muy probables vienen activados; revisa el resto. Lo que descartes también enseña a la app.">
+            <Bloque titulo={`Sugerencias (${sugeridas.length})`} icono={Briefcase} color="#5856D6" nota="Pagos de la deuda familiar y movimientos de comercios que ya sacaste del extracto (vienen fuera si lo has hecho más veces de las que los dejaste contar). Los muy probables vienen activados: desactiva los que sí cuenten. Lo que decidas también enseña a la app.">
               <div className="mb-2 flex gap-3 px-1">
                 <button className="boton-texto" onClick={() => setRechazadas(new Set())}>
                   Aceptar todas

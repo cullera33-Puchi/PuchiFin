@@ -2,6 +2,16 @@
 
 Lo entregado en cada versión, con detalle técnico. Las líneas para el usuario van en `public/novedades.json`.
 
+## v0.47.0. Lo que no cuenta llega ya marcado por comercio (4 de diciembre de 2026)
+
+Opción B, elegida por el usuario tras revisar el registro (unas 30 marcas «Fuera del extracto» una a una en tres semanas, casi siempre justo después de importar). Cambia la decisión de la v0.15.0 de que la app no propusiera nada.
+
+- `fueraPorComercio` en `src/importacion/importar.ts`: por comercio (`claveComercio`) y signo, cuántas veces lo sacaste del extracto (gasto de empleado o reembolso) y cuántas sigue contando. Sin los datos de prueba ni las pasarelas como PayPal, que no dicen el comercio.
+- Al importar (`proponer`), un movimiento nuevo de un comercio que has sacado al menos 2 veces (`MIN_FUERA`) y más veces de las que lo dejaste contar viene como sugerencia aceptada: gasto de empleado si es un gasto, reembolso si es un ingreso, con el motivo «Lo has marcado N veces como que no cuenta».
+- En la revisión sale en el bloque de sugerencias, activado: se desactiva para que cuente. Lo aceptado queda con `tipo_manual`, como si lo marcaras a mano, y suma para la próxima vez; lo que dejas contar también suma, así que un comercio que usas para las dos cosas deja de sugerirse.
+- El registro de la importación anota cuántos llegaron fuera (`noCuentan`).
+- Pruebas: con el comercio marcado fuera llega sugerido, se acepta como gasto de empleado protegido y el que se devuelve cuenta; con una sola vez o con la mitad o menos, no se sugiere.
+
 ## v0.46.1. Revisión con el registro del usuario (4 de diciembre de 2026)
 
 Registro del 14 de noviembre al 4 de diciembre (v0.35.1 a v0.46.0, 1.913 movimientos). Sin errores. Las importaciones de cuenta cuadran con el banco, las copias se quedan en 3 y el aviso «Teclado no detectado» no ha vuelto a salir desde la v0.44.1.

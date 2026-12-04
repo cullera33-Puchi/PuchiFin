@@ -4,7 +4,7 @@
  * solo se guardan los movimientos ya anonimizados.
  */
 import { ErrorDatos, claveMovimiento, exigirSinIdentificativos, nuevoId } from '../datos/operaciones'
-import { claveComercio, normalizarConcepto } from '../lib/conceptos'
+import { claveComercio, esPasarela, normalizarConcepto } from '../lib/conceptos'
 import { formatearFecha, formatearImporte } from '../lib/formato'
 import { sumarDias } from '../lib/fechas'
 import { finDeMes, mesSiguiente } from '../lib/imputacion'
@@ -139,6 +139,30 @@ export function descartadaPorSaldo(db: BaseDatos, lectura: Lectura, cuenta_id: s
   return !guardados.some((m) => huellas.has(`${m.fecha_operacion}|${cent(m.importe)}|${cent(m.saldo!)}`))
 }
 
+const esFuera = (t: TipoMovimiento) => t === 'gasto_empleado' || t === 'reembolso_empresa'
+/** Veces que lo marcaste fuera del extracto para sugerirlo en los nuevos: al menos 2 y más que las que cuenta */
+export const MIN_FUERA = 2
+
+/**
+ * Lo que el usuario ha sacado del extracto por comercio y signo (v0.47.0): gastos de empleado y reembolsos
+ * frente a lo que sigue contando. Sin los datos de prueba ni las pasarelas (PayPal no dice el comercio).
+ */
+export function fueraPorComercio(db: BaseDatos): Map<string, { fuera: number; cuenta: number }> {
+  const prueba = new Set(db.importaciones.filter((i) => i.origen === 'datos_prueba').map((i) => i.id))
+  const res = new Map<string, { fuera: number; cuenta: number }>()
+  for (const m of db.movimientos) {
+    if ((m.importacion_id && prueba.has(m.importacion_id)) || (m.tipo !== 'normal' && !esFuera(m.tipo))) continue
+    const clave = claveComercio(m.concepto_limpio)
+    if (!clave || esPasarela(clave)) continue
+    const k = `${clave}|${m.importe < 0 ? '-' : '+'}`
+    const r = res.get(k) ?? { fuera: 0, cuenta: 0 }
+    if (esFuera(m.tipo)) r.fuera++
+    else r.cuenta++
+    res.set(k, r)
+  }
+  return res
+}
+
 export function proponer(db: BaseDatos, lectura: Lectura, cuenta_id: string): Propuesta {
   const cuenta = db.cuentas.find((c) => c.id === cuenta_id)
   if (!cuenta) throw new ErrorDatos('Elige la cuenta a la que pertenece el fichero')
@@ -237,6 +261,23 @@ export function proponer(db: BaseDatos, lectura: Lectura, cuenta_id: string): Pr
       created_at: creado,
       sugerencia: c.sugerencia,
     })
+  }
+
+  // Lo que no cuenta, por comercio (v0.47.0, decisión del usuario): si un comercio lo has sacado del extracto
+  // al menos 2 veces y más de las que lo dejaste contar, lo nuevo viene ya fuera; en la revisión se puede devolver
+  const fuera = fueraPorComercio(db)
+  for (const m of nuevos) {
+    if (m.tipo !== 'normal' || m.sugerencia) continue
+    const clave = claveComercio(m.concepto_limpio)
+    if (!clave || esPasarela(clave)) continue
+    const r = fuera.get(`${clave}|${m.importe < 0 ? '-' : '+'}`)
+    if (!r || r.fuera < MIN_FUERA || r.fuera <= r.cuenta) continue
+    m.sugerencia = {
+      tipo: m.importe < 0 ? 'gasto_empleado' : 'reembolso_empresa',
+      motivo: `Lo has marcado ${r.fuera} veces como que no cuenta`,
+      regla_id: null,
+      confianza: 0.9,
+    }
   }
 
   // Traspasos entre cuentas propias: importe opuesto en otra cuenta bancaria, hasta 3 días de diferencia
@@ -385,7 +426,11 @@ export function confirmarImportacion(db: BaseDatos, p: Propuesta, decisiones: De
       const aceptada = decisiones.aceptadas.has(m.id)
       // Solo es un descarte lo que venía aceptado (confianza alta) y se desactivó
       const descartada = !aceptada && sugerencia.confianza >= 0.75
-      if (aceptada) mov.tipo = sugerencia.tipo
+      if (aceptada) {
+        mov.tipo = sugerencia.tipo
+        // Fuera del extracto por comercio: como si lo marcaras a mano (las reglas no lo cambian)
+        if (esFuera(sugerencia.tipo)) mov.tipo_manual = true
+      }
       if (sugerencia.regla_id && (aceptada || descartada)) {
         const mapa = aceptada ? confirmaciones : descartes
         mapa.set(sugerencia.regla_id, (mapa.get(sugerencia.regla_id) ?? 0) + 1)

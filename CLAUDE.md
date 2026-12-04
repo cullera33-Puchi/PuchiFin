@@ -137,7 +137,8 @@ Ordenada por esfuerzo, de menos a más, con prioridad para la usabilidad y el re
   - Tests: detección de datos identificativos, formato de importes y validación de alias.
   - Supabase, el acceso con Google y el correo autorizado quedaron sin activar y se descartaron en la v0.4.0.
 - v0.2.0 (13/11/2026): herramientas de PuchiTask (versiones y novedades, registro, copias de seguridad y datos de prueba) y resúmenes semanal y mensual en PDF. Detalle en `CHANGELOG.md`. Pendiente de validar por el usuario, igual que la fase 1.
-- v0.46.1 (04/12/2026): revisión con el registro del usuario (14/11 a 04/12). Sin errores. «Actualizar» no se aplica dos veces; el registro anota tiempos de carga e importación, liquidaciones de la tarjeta sin cuadrar y el detalle de la pantalla recolocada; pruebas de navegador que dependían de la fecha. Pendiente de decisión del usuario: ayuda para marcar en bloque lo que no cuenta tras importar (en el registro, unas 30 marcas una a una en tres semanas).
+- v0.47.0 (04/12/2026): lo que no cuenta llega ya marcado por comercio (opción B, decisión del usuario que cambia la de la v0.15.0): un comercio sacado del extracto al menos 2 veces y más de las que se dejó contar viene como sugerencia aceptada en la importación, que se puede desactivar (`fueraPorComercio`, `MIN_FUERA`). Sin cambio de esquema.
+- v0.46.1 (04/12/2026): revisión con el registro del usuario (14/11 a 04/12). Sin errores. «Actualizar» no se aplica dos veces; el registro anota tiempos de carga e importación, liquidaciones de la tarjeta sin cuadrar y el detalle de la pantalla recolocada; pruebas de navegador que dependían de la fecha.
 - v0.46.0 (19/11/2026): el resumen para compartir enseña el saldo de la cuenta del día a día, el de la de ahorro (la del colchón del plan) y el total, al final del periodo, con su variación (`saldosA`), pedido por el usuario. Sin cambio de esquema.
 - v0.45.0 (18/11/2026): resumen ejecutivo de una página para compartir, pedido por el usuario (`src/lib/ejecutivo.ts`, `generarPdfEjecutivo`): tres cifras frente a lo normal, lo importante en frases, las cinco categorías que más pesan y la deuda familiar. Sustituye a la versión «Para compartir» de Resúmenes y al PDF del cierre de mes. Sin cambio de esquema.
 - v0.44.1 (17/11/2026): depuración con el registro del usuario. Sin errores; las importaciones cuadran y las copias se quedan en 3. El registro ya no guarda nombres puestos por el usuario (`sanearDescripcion`), anota los ficheros sin nada nuevo o saltados, y la hoja no sube cuando iOS desplaza la vista con el teclado abierto.
@@ -411,12 +412,13 @@ La app trae un catálogo predeterminado de categorías que se puede ampliar, y l
 
 ## 6. Gastos de empleado y reembolsos
 
-Los gastos de trabajo y su reembolso quedan fuera del extracto. El usuario los marca a mano; la app no propone nada ni controla lo pendiente de cobrar (decisión del usuario, v0.15.0).
+Los gastos de trabajo y su reembolso quedan fuera del extracto. El usuario los marca a mano y la app no controla lo pendiente de cobrar (decisión del usuario, v0.15.0). Desde la v0.47.0, la app recuerda por comercio lo que el usuario saca del extracto (decisión del usuario del 04/12/2026).
 
 - **Marcado rápido:** en cualquier lista de movimientos, deslizar hacia la derecha y «No cuenta». Un gasto queda como Gasto de empleado y un ingreso como Reembolso de empresa. «Cuenta» lo devuelve a Normal. Los traspasos y pagos de deuda se cambian en el detalle.
 - **En bloque:** selección múltiple en Movimientos y el botón «Que no cuenten».
 - El movimiento conserva su categoría (Viajes, Restaurantes).
-- Sin conciliación de reembolsos, vista de empleado ni sugerencias automáticas. La colección `conciliaciones` se mantiene en el modelo para leer archivos anteriores.
+- **Por comercio (v0.47.0):** si un comercio se ha sacado del extracto al menos 2 veces y más de las que se dejó contar (por signo, sin PayPal ni datos de prueba), lo nuevo de ese comercio llega como sugerencia aceptada en la revisión de la importación: gasto de empleado o reembolso. Se desactiva para que cuente; lo que se decide suma para la siguiente vez.
+- Sin conciliación de reembolsos ni vista de empleado. La colección `conciliaciones` se mantiene en el modelo para leer archivos anteriores.
 
 ## 7. Tarjeta de crédito y traspasos internos
 

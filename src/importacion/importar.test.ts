@@ -8,6 +8,8 @@ import { escribirXlsx, generarExcelPrueba, NOMBRES_PRUEBA } from './excelPrueba'
 import { confirmarImportacion, conceptoLimpio, deshacerImportacion, proponer, cuentaSugerida, type Propuesta } from './importar'
 import { extraer, leerFecha, leerFichero, leerImporte } from './lector'
 import { cuadrarCuenta } from '../lib/saldos'
+import { claveComercio } from '../lib/conceptos'
+import { marcarFuera } from '../datos/movimientos'
 
 const EXCELS = generarExcelPrueba({ desde: '2026-10-01', hasta: '2026-11-30' })
 const fichero = (parte: string) => escribirXlsx(EXCELS.find((e) => e.nombre.includes(parte))!.filas)
@@ -245,5 +247,45 @@ describe('importación completa con los Excel de prueba', () => {
     p.nuevos[0].concepto_original = 'PAGO ES91 2100 0418 4502 0005 1332'
     p.problemas.push({ fila: p.nuevos[0].fila, texto: `Fila ${p.nuevos[0].fila}: contiene un IBAN` })
     expect(() => confirmarImportacion(db, p, { aceptadas: new Set() })).toThrow(/bloqueada/)
+  })
+})
+
+describe('lo que no cuenta, por comercio (v0.47.0)', () => {
+  // La tarjeta en dos tandas: las compras más antiguas primero y el resto después
+  const filas = EXCELS.find((e) => e.nombre.includes('tarjeta'))!.filas
+  const cabecera = filas.findIndex((f) => Array.isArray(f) && f.includes('Concepto'))
+  const datos = filas.slice(cabecera + 1)
+  const mitad = Math.floor(datos.length / 2)
+  // Las filas del Excel van de la más reciente a la más antigua
+  const antiguas = escribirXlsx([...filas.slice(0, cabecera + 1), ...datos.slice(mitad)])
+  const base = datosIniciales()
+  const primero = confirmarImportacion(base, proponer(base, leerFichero(antiguas), base.cuentas[2].id), { aceptadas: new Set() })
+  // El comercio que más se repite en la primera tanda
+  const porClave = new Map<string, string[]>()
+  for (const m of primero.movimientos) if (m.importe < 0) porClave.set(claveComercio(m.concepto_limpio), [...(porClave.get(claveComercio(m.concepto_limpio)) ?? []), m.id])
+  const [clave, ids] = [...porClave.entries()].sort((a, b) => b[1].length - a[1].length)[0]
+  const conClave = (p: Propuesta) => p.nuevos.filter((m) => claveComercio(m.concepto_limpio) === clave)
+
+  it('si lo marcaste fuera más veces de las que lo dejaste contar, lo nuevo viene fuera y se puede devolver', () => {
+    // Todo lo de ese comercio, fuera del extracto
+    const marcado = marcarFuera(primero, ids, true)
+    const p = proponer(marcado, leerFichero(fichero('tarjeta')), marcado.cuentas[2].id)
+    const nuevos = conClave(p)
+    expect(nuevos.length).toBeGreaterThan(0)
+    for (const m of nuevos) expect(m.sugerencia).toMatchObject({ tipo: 'gasto_empleado', confianza: 0.9, motivo: `Lo has marcado ${ids.length} veces como que no cuenta` })
+    // Aceptadas: fuera y protegidas de las reglas, como marcadas a mano. Una devuelta en la revisión sigue contando
+    const [devuelto, ...resto] = nuevos
+    const hecho = confirmarImportacion(marcado, p, { aceptadas: new Set(resto.map((m) => m.id)) })
+    for (const m of resto) expect(hecho.movimientos.find((x) => x.id === m.id)).toMatchObject({ tipo: 'gasto_empleado', tipo_manual: true })
+    expect(hecho.movimientos.find((x) => x.id === devuelto.id)!.tipo).toBe('normal')
+  })
+
+  it('con una sola vez, o si cuenta más veces de las que no, no se sugiere nada', () => {
+    expect(ids.length).toBeGreaterThanOrEqual(3)
+    const una = marcarFuera(primero, ids.slice(0, 1), true)
+    expect(conClave(proponer(una, leerFichero(fichero('tarjeta')), una.cuentas[2].id)).every((m) => !m.sugerencia)).toBe(true)
+    // Mitad o menos fuera: sigue contando
+    const pocas = marcarFuera(primero, ids.slice(0, Math.floor(ids.length / 2)), true)
+    expect(conClave(proponer(pocas, leerFichero(fichero('tarjeta')), pocas.cuentas[2].id)).every((m) => !m.sugerencia)).toBe(true)
   })
 })
