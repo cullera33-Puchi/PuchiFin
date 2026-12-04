@@ -7,6 +7,7 @@ import { Flotante, Interruptor, useInterfaz } from '../componentes/Interfaz'
 import { ContenidoMovimiento, SelectorCategoria } from '../componentes/movimientos'
 import { CuadreSaldo } from '../componentes/Saldo'
 import { intentar, useDatos } from '../datos/ProveedorDatos'
+import { obtenerDatos } from '../datos/almacen'
 import { confirmarImportacion, cuentaSugerida, deshacerImportacion, proponer, type MovimientoPropuesto } from '../importacion/importar'
 import { ErrorLectura, leerFichero, leerPortapapeles, type Lectura } from '../importacion/lector'
 import { hacerCopia } from '../lib/copias'
@@ -16,6 +17,7 @@ import { mesEfectivo, mesSiguiente } from '../lib/imputacion'
 import { avisosPresupuesto } from '../lib/presupuesto'
 import { registrar } from '../lib/registro'
 import { cuadrarCuenta } from '../lib/saldos'
+import { cuadrarLiquidaciones } from '../lib/tarjeta'
 import { esPendiente } from '../importacion/pendientes'
 import { NOMBRE_TIPO_MOVIMIENTO } from '../lib/tipos'
 
@@ -175,6 +177,7 @@ export function Importar() {
     if (!propuesta) return
     setGuardando(true)
     setError(null)
+    const t0 = performance.now()
     try {
       await hacerCopia('antes de importar')
       const aceptadas = new Set(sugeridas.filter((m) => !rechazadas.has(m.id)).map((m) => m.id))
@@ -200,6 +203,9 @@ export function Importar() {
         sugerencias: aceptadas.size,
         traspasos: propuesta.traspasos.length,
         cuadra: cuadre?.conSaldo ? cuadre.cuadra : null,
+        // Liquidaciones de la tarjeta que no cuadran con sus compras, tras importar (v0.46.1)
+        liquidacionesSinCuadrar: cuadrarLiquidaciones(obtenerDatos()).filter((l) => l.estado === 'no_cuadra').length,
+        ms: Math.round(performance.now() - t0),
       })
       setHecha({ id, nuevos: propuesta.nuevos.length, cuenta_id: propuesta.cuenta_id })
       if (cola.total > 1) setLote((l) => [...l, id])

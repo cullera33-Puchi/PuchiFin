@@ -82,6 +82,7 @@ function guardar(datos: BaseDatos): Promise<void> {
  * Pide al navegador que no borre el almacenamiento (en el iPhone, instalada en la pantalla de inicio).
  */
 export async function iniciarAlmacen(): Promise<BaseDatos> {
+  const t0 = performance.now()
   const guardado = await leerDisco()
   if (guardado) {
     actual = migrar(guardado as Partial<BaseDatos>)
@@ -90,7 +91,7 @@ export async function iniciarAlmacen(): Promise<BaseDatos> {
       await guardar(actual)
       registrar('info', `Datos adaptados al esquema ${VERSION_ESQUEMA}`)
     }
-    registrar('info', 'Datos cargados del dispositivo', { movimientos: actual.movimientos.length, cuentas: actual.cuentas.length })
+    registrar('info', 'Datos cargados del dispositivo', { movimientos: actual.movimientos.length, cuentas: actual.cuentas.length, ms: Math.round(performance.now() - t0) })
     // Lo guardado ya pasó las comprobaciones al escribirse; si algo no cuadra, se avisa sin bloquear la app
     const problemas = comprobarBaseDatos(actual)
     if (problemas.length) registrar('aviso', `Comprobación de los datos: ${problemas.length} problemas`, problemas.slice(0, 5))

@@ -30,7 +30,13 @@ export function Estructura() {
   useLayoutEffect(() => {
     const p = pantalla.current
     if (p && (p.style.transform || p.style.pointerEvents)) {
-      registrar('aviso', 'Pantalla recolocada tras un gesto interrumpido')
+      // Cómo estaba (v0.46.1): desplazada y cuánto, o solo sin poder tocarse, y a qué pantalla se iba
+      const px = Number(/translate3d\((-?[\d.]+)px/.exec(p.style.transform)?.[1] ?? 0)
+      registrar('aviso', 'Pantalla recolocada tras un gesto interrumpido', {
+        desplazada: Math.round(px),
+        bloqueada: p.style.pointerEvents === 'none',
+        destino: pathname.split('/').slice(0, 2).join('/') || '/',
+      })
       p.style.transform = ''
       p.style.transition = ''
       p.style.willChange = ''

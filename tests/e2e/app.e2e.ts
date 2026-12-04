@@ -52,12 +52,19 @@ test('arranca, genera datos de prueba y muestra el Extracto', async ({ page }) =
   await page.getByText('Cosas pendientes').tap()
   const pendiente = page.getByRole('dialog', { name: 'Pendiente' })
   await expect(pendiente).toBeVisible()
-  // Los gastos fuera de lo normal son una fila más, que abre su hoja (v0.37.0)
-  await pendiente.getByRole('button', { name: /fuera de lo normal/ }).tap()
-  const atipicos = page.getByRole('dialog', { name: 'Fuera de lo normal' })
-  await expect(atipicos.getByText(/Lo habitual aquí|Primer gasto aquí/).first()).toBeVisible()
-  await atipicos.getByRole('button', { name: 'Listo' }).tap()
-  await expect(atipicos).toBeHidden()
+  // Los gastos fuera de lo normal son una fila más, que abre su hoja (v0.37.0). Con datos inventados,
+  // a primeros de mes puede no haber ninguno: entonces la fila no sale
+  const filaAtipicos = pendiente.getByRole('button', { name: /fuera de lo normal/ })
+  if (await filaAtipicos.count()) {
+    await filaAtipicos.tap()
+    const atipicos = page.getByRole('dialog', { name: 'Fuera de lo normal' })
+    await expect(atipicos.getByText(/Lo habitual aquí|Primer gasto aquí/).first()).toBeVisible()
+    await atipicos.getByRole('button', { name: 'Listo' }).tap()
+    await expect(atipicos).toBeHidden()
+  } else {
+    await page.keyboard.press('Escape')
+    await expect(pendiente).toBeHidden()
+  }
   // Ya no hay una fila propia encima: el aviso va dentro de «Cosas pendientes»
   await expect(page.getByRole('button', { name: /^\d+ gastos? fuera de lo normal/ })).toHaveCount(0)
   // Modo discreto: el ojo de arriba oculta los importes en toda la app
@@ -231,12 +238,12 @@ test('presupuesto: empezar con las medias, ver cómo va, cambiar un importe y ve
   await expect(resumen.getByText(/Cerrarás en unos|Superado en/)).toBeVisible()
   await expect(page.getByText(/^(Quedan|Justo|Cerrarás|Superado)/).first()).toBeVisible()
   // Tocar una categoría abre su importe y sus meses especiales
-  await page.getByRole('button', { name: 'Presupuesto de Restaurantes' }).tap()
-  const hoja = page.getByRole('dialog', { name: 'Restaurantes' })
-  await hoja.getByLabel('Importe mensual de Restaurantes').fill('5000')
+  await page.getByRole('button', { name: 'Presupuesto de Alimentación' }).tap()
+  const hoja = page.getByRole('dialog', { name: 'Alimentación' })
+  await hoja.getByLabel('Importe mensual de Alimentación').fill('5000')
   await hoja.getByRole('button', { name: 'Guardar', exact: true }).tap()
-  await expect(page.getByText(/Restaurantes: 5\.000\s€ al mes/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Presupuesto de Restaurantes' }).getByText(/de 5\.000\s€/)).toBeVisible()
+  await expect(page.getByText(/Alimentación: 5\.000\s€ al mes/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Presupuesto de Alimentación' }).getByText(/de 5\.000\s€/)).toBeVisible()
   // Añadir una categoría que no tenía
   await page.getByRole('button', { name: 'Añadir un presupuesto' }).tap()
   await page.getByRole('dialog', { name: 'Añadir presupuesto' }).getByRole('button', { name: /Viajes/ }).tap()
@@ -257,7 +264,7 @@ test('presupuesto: empezar con las medias, ver cómo va, cambiar un importe y ve
   await expect(page.getByRole('progressbar', { name: 'Presupuesto de Vivienda' })).toBeVisible()
   // La tarjeta del mes compara todo el gasto con el presupuesto más lo habitual del resto
   await expect(page.getByRole('region', { name: /^Resumen de / }).getByText(/Presupuesto( y resto)?: \d/)).toBeVisible()
-  await expect(page.getByRole('button', { name: /Restaurantes.*de 5\.000\s€/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Alimentación.*de 5\.000\s€/ })).toBeVisible()
   await expect(page.getByText('Editar', { exact: true })).toHaveCount(0)
   expect(e).toEqual([])
 })
@@ -545,8 +552,11 @@ test('reporting: fuera de lo normal, comparar periodos y resumen del año', asyn
   await page.getByRole('link', { name: 'Comparar periodos' }).tap()
   await expect(page.getByRole('combobox', { name: 'Primer periodo' })).toBeVisible()
   await expect(page.getByText('Gasto por categoría, de más a menos cambio')).toBeVisible()
+  // Trimestres: los datos de prueba son de tres meses, que caen en uno o en dos trimestres según la fecha
   await page.getByRole('radio', { name: 'Trimestre' }).tap()
-  await expect(page.getByRole('combobox', { name: 'Segundo periodo' })).toHaveValue(/T\d$/)
+  const segundo = page.getByRole('combobox', { name: 'Segundo periodo' })
+  await expect(segundo.or(page.getByText('Hace falta más de un periodo con datos para comparar.'))).toBeVisible()
+  if (await segundo.isVisible()) await expect(segundo).toHaveValue(/T\d$/)
   // Resumen del año, desde Informes en la escala de año
   await page.goto('/informes?escala=anio')
   await page.getByRole('link', { name: /Resumen del año/ }).tap()

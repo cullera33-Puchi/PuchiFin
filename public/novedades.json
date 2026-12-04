@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.46.1",
+    "fecha": "2026-12-04",
+    "cambios": [
+      "Revisión con tu registro: sin errores, las importaciones cuadran con el banco y las copias se quedan en 3.",
+      "Un doble toque en «Actualizar» ya no aplica la actualización dos veces.",
+      "El registro anota cuánto tardan la carga y las importaciones, y si la liquidación de la tarjeta cuadra, para seguir afinando."
+    ]
+  },
+  {
     "version": "0.46.0",
     "fecha": "2026-11-19",
     "cambios": [

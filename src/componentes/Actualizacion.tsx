@@ -43,7 +43,11 @@ export function ProveedorActualizacion({ children }: { children: ReactNode }) {
     },
   })
 
+  // Un segundo toque mientras se aplica no repite la actualización (v0.46.1: se vio dos veces en el registro)
+  const aplicando = useRef(false)
   const actualizar = useCallback(() => {
+    if (aplicando.current) return
+    aplicando.current = true
     registrar('info', 'Actualización aplicada por el usuario')
     updateServiceWorker(true)
   }, [updateServiceWorker])

@@ -2,6 +2,17 @@
 
 Lo entregado en cada versión, con detalle técnico. Las líneas para el usuario van en `public/novedades.json`.
 
+## v0.46.1. Revisión con el registro del usuario (4 de diciembre de 2026)
+
+Registro del 14 de noviembre al 4 de diciembre (v0.35.1 a v0.46.0, 1.913 movimientos). Sin errores. Las importaciones de cuenta cuadran con el banco, las copias se quedan en 3 y el aviso «Teclado no detectado» no ha vuelto a salir desde la v0.44.1.
+
+- «Actualizar» se aplicaba dos veces con un doble toque («Actualización aplicada por el usuario (×2)»): ahora el segundo toque no hace nada.
+- Más datos en el registro para optimizar con el uso, sin importes ni nombres:
+  - Carga de los datos al abrir la app, con lo que tarda (`ms`).
+  - Importación confirmada, con lo que tarda y las liquidaciones de la tarjeta que no cuadran con sus compras (`liquidacionesSinCuadrar`). Hasta ahora, en la tarjeta solo salía `cuadra: null`, porque el cuadre de saldo es de las cuentas.
+  - «Pantalla recolocada tras un gesto interrumpido» (sale dos veces casi en cada sesión larga), con cuánto estaba desplazada, si estaba bloqueada y a qué pantalla se iba, para encontrar el gesto que lo provoca.
+- Pruebas de navegador que dependían de la fecha y fallaban a primeros de mes con los datos de prueba (comparar trimestres, gastos fuera de lo normal, presupuesto de Restaurantes en el Extracto): ahora valen cualquier día. Sin esto, la publicación de hoy habría fallado.
+
 ## v0.46.0. El dinero en las cuentas en el resumen para compartir (19 de noviembre de 2026)
 
 Pedido por el usuario: que el resumen de una página enseñe el saldo total de las cuentas, el de la cuenta de ahorro y el de la cuenta del día a día.
